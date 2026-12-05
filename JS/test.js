@@ -10,22 +10,26 @@ gl.clearColor(1.0, 1.0, 1.0, 1.0);
 gl.clear(gl.COLOR_BUFFER_BIT);
 
 //      SHADERS
-var vshader_point_sphere =
-    'attribute vec4 position;' +
-    'attribute float size;' +
-    'uniform float rotation;' +
-    'void main() {' +
-    'float c = cos(rotation);' +
-    'float s = sin(rotation);' +
-    '   vec4 pos = vec4(position.x * c + position.z *s,position.y,-position.z * s + position.x * c, 1.0);' +
-    '   gl_Position = pos;' +
-    '   gl_PointSize = size;' +
-    '}';
-var fshader =
-    'precision mediump float;' +
-    'void main() {' +
-    '   gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);' +
-    '}';
+var vshader_point_sphere = `
+    attribute vec4 position;
+    attribute float size;
+    uniform float rotation;
+    varying float v_depth;
+    void main() {
+    float c = cos(rotation);
+    float s = sin(rotation);
+     vec4 pos = vec4(position.x * c + position.z *s,position.y,position.z * c - position.x * s, 1.0);
+      v_depth = (pos.z+1.0)/(2.0*0.9);
+      gl_Position = pos;
+      gl_PointSize = size;
+    }`;
+var fshader =`
+    precision mediump float;
+    uniform vec3 color;
+    varying float v_depth;
+    void main() {
+       gl_FragColor = vec4(color + vec3(1.0-v_depth, 1.0-v_depth,01.0-v_depth), 1.0);
+    }`;
 var vshader_click =
     'attribute vec3 position;' +
     'void main() {' +
@@ -33,9 +37,9 @@ var vshader_click =
     '   gl_PointSize = 10.0;' +
     '}';
 var fshader_click =
-    'precision mediump float;' +
+    'precision mediump float;'  +
     'void main() {' +
-    '   gl_FragColor = vec4(1.0, 0.0, 0.0, 1.0);' +
+    '   gl_FragColor = vec4(1.0,1.0,1.0, 1.0);' +
     '}';
 var program = compileShader(gl, vshader_point_sphere, fshader);
 var click_program = compileShader(gl, vshader_click, fshader_click);
@@ -43,36 +47,75 @@ var click_program = compileShader(gl, vshader_click, fshader_click);
 
 // Clear the canvas
 gl.clear(gl.COLOR_BUFFER_BIT);
+const SPHERE_RADIUS = 0.9;
+const BIG_POINTS_N = 10;
+const BIG_POINTS_RADIUS = 0.3;
 
-const POINTS_N = 1000;
-const data = new Float32Array(POINTS_N * 3);
+const SMALL_POINTS_N = 3000;
+const SMALL_POINTS_RADIUS = 0.3;
+
+const big_points = new Float32Array((BIG_POINTS_N + SMALL_POINTS_N) * 3);
 
 //      BUFFER POINTS SPHERE
 const buffer = gl.createBuffer();
 gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-
-for (var i = 0; i < POINTS_N; i++) {
+var big_count = 0;
+for (var attempt = 0; (attempt < BIG_POINTS_N * 2) || (big_count < BIG_POINTS_N) ; attempt++) {
+    let can_spawn = true;
     var a = Math.acos(2 * Math.random() - 1);
     var b = Math.random() * 2 * Math.PI;
-    var r = 0.8;//Math.random() * 0.5;
+    var r = SPHERE_RADIUS;//Math.random() * 0.5;
 
     var [x, y, z] = sphereToXyz(a, b, r);
+    for (var j = 0; j < big_count; j++) {
+        if ((big_points[j * 3] - x) ** 2 + (big_points[j * 3 + 1] - y) ** 2 + (big_points[j * 3 + 2] - z) ** 2 < BIG_POINTS_RADIUS**2 * 4) {
+            can_spawn = false;
+        }
+    }
+    if (can_spawn) {
+        big_points[big_count * 3] = x;
+        big_points[big_count * 3 + 1] = y;
+        big_points[big_count * 3 + 2] = z;
+        big_count++;
+        console.log("Point ", big_count, " : ", x, y, z);
+    }
+}
+var small_count = 0;
+for (var attempt = small_count; attempt < SMALL_POINTS_N; attempt++) {
+    let can_spawn = true;
+    var a = Math.acos(2 * Math.random() - 1);
+    var b = Math.random() * 2 * Math.PI;
+    var r = SPHERE_RADIUS;
 
-    data[i * 3] = x;
-    data[i * 3 + 1] = y;
-    data[i * 3 + 2] = z;
+    var [x, y, z] = sphereToXyz(a, b, r);
+    for (var j = 0; j < big_count; j++) {
+        if ((big_points[j * 3] - x) ** 2 + (big_points[j * 3 + 1] - y) ** 2 + (big_points[j * 3 + 2] - z) ** 2 < BIG_POINTS_RADIUS**2) {
+            can_spawn = false;
+        }
+        //console.log("compared with point" + j)
+    }
+    if (can_spawn) {
+        big_points[(big_count + small_count) * 3] = x;
+        big_points[(big_count + small_count) * 3 + 1] = y;
+        big_points[(big_count + small_count) * 3 + 2] = z;
+        small_count++;
+        console.log("Point ", small_count, " : ", x, y, z);
+    }
 }
 
-gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+gl.bufferData(gl.ARRAY_BUFFER, big_points, gl.STATIC_DRAW);
 
 const position_ptr = gl.getAttribLocation(program, "position");
 gl.enableVertexAttribArray(position_ptr);
 gl.vertexAttribPointer(position_ptr, 3, gl.FLOAT, false, 0, 0);
 
-const rotation_ptr = gl.getUniformLocation(program, "rotation")
+const rotation_ptr = gl.getUniformLocation(program, "rotation");
 
 var size = gl.getAttribLocation(program, "size");
 gl.vertexAttrib1f(size, 2.0);
+
+var color_ptr = gl.getUniformLocation(program, "color");
+
 
 //BUFFER POINT SOURIE
 const bufferClick = gl.createBuffer();
@@ -85,7 +128,7 @@ gl.vertexAttrib4f(pos_click, 0.0, 0.0, 0.0, 1.0);
 
 startTime = Date.now();
 let TimeDelta = 0;
-const base_speed = 2 * Math.PI / 10000
+const base_speed = 2 * Math.PI / 50000
 
 let mouse = { x: 0, y: 0, w:0, down: false };
 let ressort = { x: 0, y: 0, k_mass: 0.1, velocity: { x: 0, y: 0 }, drag: 0.1 };
@@ -139,13 +182,18 @@ function loop() {
     gl.vertexAttribPointer(position_ptr, 3, gl.FLOAT, false, 0, 0);
     gl.enableVertexAttribArray(position_ptr);
     TimeDelta = Date.now() - startTime;
-    gl.uniform1f(rotation_ptr, sphere_rot);
+    gl.uniform1f(rotation_ptr, sphere_rot + base_speed*TimeDelta);
     // Draw points
-    gl.drawArrays(gl.POINTS, 0, 1000);
+    gl.uniform3f(color_ptr, 0.0, 0.0, 1.0);
+    gl.vertexAttrib1f(size, 5.0);
+    //gl.drawArrays(gl.POINTS, 0, big_count);
+    gl.uniform3f(color_ptr, 0.0, 0.0, 0.0);
+    gl.vertexAttrib1f(size, 2.0);
+    gl.drawArrays(gl.POINTS, big_count , small_count);
     //if (mouse.down) {
     /*gl.useProgram(click_program);
     gl.bindBuffer(gl.ARRAY_BUFFER, bufferClick);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([ressort.x, ressort.y, 0.0, 0.0]), gl.STATIC_DRAW);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([ressort.x, ressort.y, 0.0, 0. 0]), gl.STATIC_DRAW);
     gl.vertexAttribPointer(pos_click, 3, gl.FLOAT, false, 0, 0);
     gl.enableVertexAttribArray(pos_click);
 
@@ -181,6 +229,9 @@ function compileShader(gl, vshader, fshader) {
     gl.shaderSource(fs, fshader);
     gl.compileShader(fs);
 
+    if (!gl.getShaderParameter(fs, gl.COMPILE_STATUS)) {
+        console.error((type===gl.VERTEX_SHADER ? 'VERTEX' : 'FRAGMENT') + ' shader error:\n' + gl.getShaderInfoLog(sh) + '\n--- source ---\n' + src);
+    }
     var program = gl.createProgram();
     gl.attachShader(program, vs);
     gl.attachShader(program, fs);

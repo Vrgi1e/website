@@ -141,19 +141,19 @@ canvas.addEventListener("mousedown", function (event) {
     mouse.w = Math.acos(mouse.x);
     ressort_rot.w = mouse.w;
     mouse.down = true;
-    console.log("Mouse click at: ", mouse.x, mouse.y);
-    console.log("Pos rot : ", ressort_rot.w / Math.PI);
+    //console.log("Mouse click at: ", mouse.x, mouse.y);
+    //console.log("Pos rot : ", ressort_rot.w / Math.PI);
 });
 
 canvas.addEventListener("mouseup", function (event) {
     mouse.down = false;
-    console.log("Mouse released at: ", mouse.x, mouse.y);
+    //console.log("Mouse released at: ", mouse.x, mouse.y);
 });
 canvas.addEventListener("mousemove", function (event) {
     if (mouse.down) {
         [mouse.x, mouse.y] = mouseToClipSpace(event.clientX, event.clientY);
         mouse.w = Math.acos(mouse.x);
-        console.log("Mouse moved to: ", mouse.x, mouse.y, mouse.down);
+        //console.log("Mouse moved to: ", mouse.x, mouse.y, mouse.down);
     }
 });
 
